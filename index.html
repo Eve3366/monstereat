@@ -3,118 +3,205 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>怪兽啊呜一口</title>
+    <title>萌宠吃货</title>
     <style>
-        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-        /* 摄像头画面背景 */
+        body, html { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            overflow: hidden; background: #000; font-family: sans-serif;
+            touch-action: none; /* 防止页面滑动 */
+        }
+        
+        /* 摄像头画面：镜像显示，像照镜子 */
         #video-bg {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            object-fit: cover; z-index: 1; transform: scaleX(-1); /* 镜像效果，像照镜子 */
+            object-fit: cover; z-index: 1; transform: scaleX(-1);
         }
-        /* 遮罩层，用于点击时的黑洞特效 */
+
+        /* 黑洞吸入特效遮罩 */
         #overlay {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            z-index: 2; pointer-events: none; transition: background 0.2s;
+            z-index: 2; pointer-events: none;
+            background: transparent;
+            transition: background 0.3s ease;
         }
-        /* 怪兽的大嘴巴 */
-        .monster-mouth {
-            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            z-index: 3; pointer-events: none; transition: all 0.15s cubic-bezier(0.6, -0.28, 0.735, 0.045);
+
+        /* 整个怪兽容器 */
+        #monster {
+            position: fixed; top: 50%; left: 50%; width: 260px; height: 260px;
+            transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
         }
-        .lip { width: 300px; height: 160px; background: #FF69B4; border: 8px solid #8B4513; border-radius: 50%; }
-        .lip.top { margin-bottom: 15px; border-bottom: none; border-radius: 150px 150px 0 0; }
-        .lip.bottom { border-top: none; border-radius: 0 0 150px 150px; position: relative; }
+
+        /* 嘴巴深处（张开时露出） */
+        .mouth-hole {
+            position: absolute; top: 10px; left: 10px; right: 10px; bottom: 10px;
+            background: #8B0000; border-radius: 50%; z-index: 1;
+        }
+
+        /* 怪兽身体通用样式 */
+        .body-part {
+            position: absolute; width: 100%; height: 50%; background: #FF85B6;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 2;
+        }
+
+        /* 上半身（带眼睛） */
+        .top-half {
+            top: 0; border-radius: 130px 130px 0 0;
+            border: 6px solid #5C3A21; border-bottom: none;
+            transform-origin: bottom center;
+        }
+
+        /* 下半身（带牙齿） */
+        .bottom-half {
+            bottom: 0; border-radius: 0 0 130px 130px;
+            border: 6px solid #5C3A21; border-top: none;
+            transform-origin: top center;
+        }
+
+        /* 眼睛 */
+        .eye {
+            position: absolute; bottom: 20px; width: 46px; height: 56px;
+            background: white; border-radius: 50%; border: 4px solid #5C3A21;
+            transition: all 0.2s;
+        }
+        .eye.left { left: 45px; }
+        .eye.right { right: 45px; }
         
-        /* 牙齿 */
-        .teeth {
-            position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
-            display: flex; gap: 15px;
+        /* 眼珠与高光 */
+        .eye::after {
+            content: ''; position: absolute; top: 15px; left: 12px;
+            width: 20px; height: 20px; background: #333; border-radius: 50%;
+            box-shadow: -4px -4px 0 2px white inset; /* 增加亮晶晶的高光 */
         }
+
+        /* 兔牙 */
         .tooth {
-            width: 40px; height: 40px; background: white; border-radius: 50% 50% 20% 20%;
-            border: 2px solid #8B4513;
+            position: absolute; top: 0; width: 30px; height: 35px;
+            background: white; border-radius: 0 0 15px 15px;
+            border: 4px solid #5C3A21; border-top: none;
         }
-        
-        /* 腮红 */
+        .tooth.left { left: 95px; }
+        .tooth.right { right: 95px; }
+
+        /* 腮红（默认隐藏） */
         .blush {
-            position: absolute; width: 60px; height: 30px; background: #FFB6C1;
-            border-radius: 50%; opacity: 0; transition: opacity 0.1s;
+            position: absolute; bottom: 10px; width: 30px; height: 20px;
+            background: #FF4081; border-radius: 50%; opacity: 0;
+            transition: opacity 0.3s;
         }
-        .blush.left { left: -80px; top: 50%; transform: translateY(-50%); }
-        .blush.right { right: -80px; top: 50%; transform: translateY(-50%); }
-        .blush.visible { opacity: 1; }
+        .blush.left { left: 20px; }
+        .blush.right { right: 20px; }
+
+        /* --- 动画状态 --- */
+        /* 张嘴吃东西 */
+        .eating .top-half { transform: translateY(-40px); }
+        .eating .bottom-half { transform: translateY(40px); }
         
-        /* 闭嘴动画状态 */
-        .closed .top { transform: translateY(85px); }
-        .closed .bottom { transform: translateY(-85px); }
-        
+        /* 吃完开心（笑眼 + 腮红） */
+        .happy .eye { height: 10px; bottom: 40px; background: #5C3A21; border: none; border-radius: 10px; }
+        .happy .eye::after { display: none; }
+        .happy .blush { opacity: 0.8; }
+
         /* 提示文字 */
-        .tip { position: fixed; bottom: 50px; width: 100%; text-align: center; color: white; 
-               z-index: 4; font-size: 20px; text-shadow: 2px 2px 4px #000; pointer-events: none; }
+        .tip {
+            position: fixed; bottom: 40px; width: 100%; text-align: center;
+            color: white; z-index: 4; font-size: 22px; font-weight: bold;
+            text-shadow: 0 3px 6px rgba(0,0,0,0.6); pointer-events: none;
+        }
     </style>
 </head>
-<body onclick="eat()">
+<body onclick="feedMonster()">
 
     <video id="video-bg" autoplay muted playsinline></video>
+    
     <div id="overlay"></div>
     
-    <div class="monster-mouth" id="mouth">
-        <div class="blush left"></div>
-        <div class="blush right"></div>
-        <div class="lip top"></div>
-        <div class="lip bottom">
-            <div class="teeth">
-                <div class="tooth"></div>
-                <div class="tooth"></div>
-            </div>
+    <div id="monster">
+        <div class="mouth-hole"></div>
+        
+        <div class="body-part top-half" id="monster-top">
+            <div class="eye left"></div>
+            <div class="eye right"></div>
+            <div class="blush left"></div>
+            <div class="blush right"></div>
+        </div>
+        
+        <div class="body-part bottom-half" id="monster-bottom">
+            <div class="tooth left"></div>
+            <div class="tooth right"></div>
         </div>
     </div>
 
-    <div class="tip">点一下，把东西喂给小怪兽！</div>
+    <div class="tip">把东西放到怪兽嘴边，点一下屏幕！</div>
 
     <script>
         const video = document.getElementById('video-bg');
-        const mouth = document.getElementById('mouth');
+        const monster = document.getElementById('monster');
         const overlay = document.getElementById('overlay');
+        let isEating = false;
 
-        // 1. 启动摄像头（兼容安卓和苹果）
+        // 1. 初始化摄像头（静音启动，适配苹果和安卓）
         async function initCamera() {
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ 
-                    video: { facingMode: "environment" }, // 优先使用后置摄像头
+                    video: { facingMode: "environment" }, 
                     audio: false 
                 });
                 video.srcObject = stream;
             } catch (err) {
-                alert("哎呀，摄像头没打开。请在浏览器设置里允许使用摄像头哦！");
+                document.querySelector('.tip').innerText = "请在设置里允许使用摄像头哦~";
             }
         }
 
-        // 2. 吃东西的动作
-        function eat() {
-            // 闭嘴动画
-            mouth.classList.add('closed');
-            overlay.style.background = "radial-gradient(circle, transparent 10%, black 80%)";
+        // 2. 简单的合成音效（解决没有外部音频链接的问题）
+        function playSound() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            const ctx = new AudioContext();
             
-            // 简单的震动反馈（安卓支持得很好）
-            if (navigator.vibrate) navigator.vibrate(100);
+            // 发出一个可爱的“啵”声
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
+            gainNode.gain.setValueAtTime(1, ctx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.1);
+        }
 
-            // 恢复原状
+        // 3. 喂食互动逻辑
+        function feedMonster() {
+            if (isEating) return; // 防止连续狂点
+            isEating = true;
+
+            // 播放声音和手机震动
+            playSound();
+            if (navigator.vibrate) navigator.vibrate(50);
+
+            // 步骤A：张开大嘴，屏幕变暗（吸入特效）
+            monster.classList.remove('happy');
+            monster.classList.add('eating');
+            overlay.style.background = "radial-gradient(circle at center, transparent 10%, rgba(0,0,0,0.8) 80%)";
+            
+            // 步骤B：0.3秒后闭上嘴巴，变开心
             setTimeout(() => {
-                mouth.classList.remove('closed');
+                monster.classList.remove('eating');
                 overlay.style.background = "transparent";
+                monster.classList.add('happy');
+                
+                // 步骤C：1秒后恢复呆萌原状
+                setTimeout(() => {
+                    monster.classList.remove('happy');
+                    isEating = false;
+                }, 1000);
             }, 300);
-            
-            // 这里可以添加“啊呜”的声音代码
-            // 注意：由于浏览器限制，声音必须在用户第一次点击后才能播放
-            playEatSound();
         }
 
-        function playEatSound() {
-            // 这里可以放一个Base64格式的音效，或者让Trae帮你找一个Mp3链接
-            console.log("啊呜！");
-        }
-
+        // 启动应用
         initCamera();
     </script>
 </body>
